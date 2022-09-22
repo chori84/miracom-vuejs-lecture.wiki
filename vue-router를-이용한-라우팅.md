@@ -276,3 +276,250 @@ export default {
 table.detail { width:400px; }
 </style>
 ```
+
+- App.vue
+  - `ContactByNo.vue` 컴포넌트를 참조
+  - `/contacts/:no` 경로인 경우 `ContactByNo.vue` 컴포넌트가 나타날 수 있도록 라우트 설정
+```vue
+<template>
+  .....(변경사항 없음)
+</template>
+<script>
+import Home from './components/Home.vue';
+import About from './components/About.vue';
+import Contacts from './components/Contacts.vue';
+import ContactByNo from './components/ContactByNo.vue';
+import VueRouter from 'vue-router';
+
+const router = new VueRouter({
+  routes : [
+    { path:'/', component: Home },
+    { path:'/home', component: Home },
+    { path:'/about', component: About },
+    { path:'/contacts', component: Contacts },
+    { path:'/contacts/:no', component: ContactByNo }
+  ]
+})
+
+export default {
+  name : 'app',
+  router
+}
+</script>
+<style>
+@import url("https://cdn.bootcss.com/bootstrap/3.3.5/css/bootstrap.css");
+.header { background-color:aqua; padding: 10px 0px 0px 0px; }
+.headerText { padding: 0px 20px 0px 20px; } 
+ul { list-style-type: none; margin: 0; padding: 0;
+    overflow: hidden; background-color: purple;  }
+li { float: left; }
+li a { display: block; color: yellow; text-align: center;
+    padding: 14px 16px; text-decoration: none;  }
+li a:hover { background-color: aqua; color:black; }
+</style>
+```
+
+<img width="1145" alt="스크린샷 2022-09-22 오후 9 18 45" src="https://user-images.githubusercontent.com/15680131/191744799-74d52131-f533-4e05-8c40-95aa1e4d3145.png">
+
+<img width="1146" alt="스크린샷 2022-09-22 오후 9 19 44" src="https://user-images.githubusercontent.com/15680131/191745050-e57c937b-9e1d-44b9-9fec-be40daca2a07.png">
+
+- 실행 결과
+  - URI의 `/contacts/:no`는 `this.$route.params.no` 같이 값 획득
+  - `/users?keyword=test` 같은 쿼리 문자열은 `this.$route.query.keyword` 같이 값 획득
+
+# 중첩 라우트
+- 하나의 컴포넌트가 다시 하위 컴포넌트를 포함하는 경우 라우팅도 중첩이 가능해야 함
+
+## 중첩 라우트 예제
+- `/contacts/:no`를 요청했을 때, 컴포넌트를 전환시켰지만, `Contact.vue` 내부에 `ContactByNo.vue`를 중첩하도록 변경
+
+- App.vue
+  - `ContactByNo.vue` 컴포넌트가 `Contact.vue` 컴포넌트 내부의 자식 컴포넌트로 렌더링
+  - `/contacts` URI 요청시, `Contacts.vue` 컴포넌트만 렌더링
+  - `/contacts/:no` URI 요청시 `Contacts.vue`와 `ContactByNo.vue`를 함께 렌더링
+```vue
+<template>
+  .....(변경사항 없음)
+</template>
+<script>
+.....
+const router = new VueRouter({
+  routes : [
+    { path:'/', component: Home },
+    { path:'/home', component: Home },
+    { path:'/about', component: About },
+    { path:'/contacts', component: Contacts, 
+      children : [
+        { path : ':no', component : ContactByNo },
+      ] 
+    }
+  ]
+})
+
+.....
+</script>
+<style>
+  .....(변경사항 없음)
+</style>
+```
+
+- Contact.vue
+  - `<router-view></router-view> 컴포넌트를 사용하여 `ContactByNo.vue` 컴포넌트를 렌더링할 수 있도록 함
+```vue
+<template>
+  <div>
+    <h1>연락처</h1>
+    <div class="wrapper">
+        <div class="box" v-for="c in contacts" :key="c.no">
+            <router-link v-bind:to="'/contacts/'+c.no">{{c.name}}</router-link>
+        </div>
+    </div>
+    <router-view></router-view>
+  </div>
+</template>
+<script>
+.....(변경사항 없음)
+</script>
+<style>
+.....(변경사항 없음)
+</style>
+```
+
+- ContactByNo.vue
+  - 구분선 추가
+```vue
+<template>
+      <div>
+        <hr class="divider"></hr>
+        <table class="detail table table-bordered">
+            <tbody>
+            <tr class="active">
+                <td>일련번호</td>
+                <td>{{contact.no}}</td>
+            </tr>
+            <tr class="active">
+                <td>이름</td>
+                <td>{{contact.name}}</td>
+            </tr>
+            <tr class="active">
+                <td>전화</td>
+                <td>{{contact.tel}}</td>
+            </tr>
+            <tr class="active">
+                <td>주소</td>
+                <td>{{contact.address}}</td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+</template>
+
+<script>
+import contactlist from '../ContactList';
+
+export default {
+  name : 'contactbyno',
+  data : function() {
+    return { 
+        no : 0, 
+        contacts : contactlist.contacts 
+    };
+  },
+  created : function() {
+    this.no = this.$route.params.no;
+  },
+  computed : {
+    contact : function() {
+        var arr = this.contacts.filter((item)=>{
+            return item.no == this.no;
+        })
+        if (arr.length == 1)  return arr[0];
+        else return {};
+    }
+  }
+}
+</script>
+
+<style>
+.divider { height: 3px; margin-left: auto;margin-right: auto;
+    background-color:#FF0066; color:#FF0066; border: 0 none; }
+table.detail { width:400px; }
+</style>
+```
+
+<img width="800" alt="스크린샷 2022-09-22 오후 10 02 30" src="https://user-images.githubusercontent.com/15680131/191754150-69003b1d-e1f0-4399-86f0-bf356ca285c7.png">
+
+- 문제점 발생
+  - 연락처 명단을 처음 클릭 시 `created` 훅 이벤트가 발생하여 `no` 값을 가져옴
+  - 그 이후 명단 클릭 시, 이미 `ContactByNo.vue` 컴포넌트가 생성되어 있기 때문에 `created` 훅 이벤트가 발생하지 않아 `no` 값을 가져오지 못함
+  - watch 속성을 이용하여 해결
+    - `$route` 속성의 변화 관찰
+    - 함수의 인자 `to, from`은 각각 현재의 라우트 객체, 이전의 라우트 객체를 가리킴
+
+- ContactByNo.vue
+```vue
+<template>
+      <div>
+        <hr class="divider"></hr>
+        <table class="detail table table-bordered">
+            <tbody>
+            <tr class="active">
+                <td>일련번호</td>
+                <td>{{contact.no}}</td>
+            </tr>
+            <tr class="active">
+                <td>이름</td>
+                <td>{{contact.name}}</td>
+            </tr>
+            <tr class="active">
+                <td>전화</td>
+                <td>{{contact.tel}}</td>
+            </tr>
+            <tr class="active">
+                <td>주소</td>
+                <td>{{contact.address}}</td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+</template>
+
+<script>
+import contactlist from '../ContactList';
+
+export default {
+  name : 'contactbyno',
+  data : function() {
+    return { 
+        no : 0, 
+        contacts : contactlist.contacts 
+    };
+  },
+  created : function() {
+    this.no = this.$route.params.no;
+  },
+  watch : {
+    '$route'(to, from) {
+        this.no = to.params.no;
+    }
+  },
+  computed : {
+    contact : function() {
+        var arr = this.contacts.filter((item)=>{
+            return item.no == this.no;
+        })
+        if (arr.length == 1)  return arr[0];
+        else return {};
+    }
+  }
+}
+</script>
+
+<style>
+.divider { height: 3px; margin-left: auto;margin-right: auto;
+    background-color:#FF0066; color:#FF0066; border: 0 none; }
+table.detail { width:400px; }
+</style>
+```
+
+<img width="1153" alt="스크린샷 2022-09-22 오후 10 09 04" src="https://user-images.githubusercontent.com/15680131/191755609-602952ea-1a58-4542-83c2-81186e6e36e7.png">
