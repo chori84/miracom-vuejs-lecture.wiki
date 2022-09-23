@@ -844,3 +844,142 @@ const router = new VueRouter({
 
 - 내비게이션 보호 기능은 사용자 인증 처리하는데에도 사용 가능
   - `beforeEach()`에서 사용자 인증 여부 확인 후 인증하지 않았거나 접근 권한 없으면 로그인 화면으로 이동 시키도록 `next()` 메서드 이용
+
+# 라우팅 모드
+- `VueRouter` 객체의 기본 설정은 해시 모드
+- URL에서 해시 기호 다음의 경로는 경로가 페이지 내부의 이름으로 여겨저기 때문에 해시 이후 경로가 바뀌더라도 페이지가 다시 로드되지 않음.
+- 개발자 도구의 `Network` 탭을 열고 URL을 직접 변경해도 새로운 요청이 일어나지 않음을 확인 가능
+- 해시를 제거하려면 `VueRouter` 객체에서 `mode` 옵션을 `history`로 지정
+
+## 라우팅 모드 예제
+- App.vue
+```vue
+.....
+<script>
+.....
+const router = new VueRouter({
+  mode : 'history',
+  routes : [
+    .....
+  ]
+})
+.....
+</script>
+.....
+```
+<img width="874" alt="스크린샷 2022-09-24 오전 1 35 40" src="https://user-images.githubusercontent.com/15680131/192009623-4c17897b-3888-47d9-99ec-9e0b01d10f5d.png">
+- 직접 URL을 요청할 때 라우트가 존재하지 않아도 오류 발생하지 않음
+- 404 오류가 발생할 수 있지만 `index.html` 같이 대체 경로가 존재하면 이 경로로 이동
+
+### 잘못된 경로가 사용되었을 때 오류 예제
+- NotFound.vue
+```vue
+<template>
+  <h1>요청하신 경로는 존재하지 않습니다</h1>
+</template>
+```
+
+- App.vue
+```vue
+.....
+<script>
+import Home from './components/Home.vue';
+import About from './components/About.vue';
+import Contacts from './components/Contacts.vue';
+import ContactByNo from './components/ContactByNo.vue';
+import NotFound from './components/NotFound.vue';
+import VueRouter from 'vue-router';
+
+const router = new VueRouter({
+  mode : 'history',
+  routes : [
+    { path:'/',  component: Home },
+    { path:'/home', name:'home', component: Home },
+    { path:'/about', name:'about',component: About },
+    { 
+      path:'/contacts', name:'contacts', component: Contacts, 
+      children : [
+        { 
+          path : ':no', name:'contactbyno', component : ContactByNo, 
+          beforeEnter : (to,from,next)=> {
+            console.log("@@ beforeEnter! : " + from.path + "-->" + to.path)
+            if (from.path.startsWith("/contacts"))
+              next();
+            else
+              next("/home");
+          }
+        },
+      ] 
+    },
+    { path: '*', component: NotFound }
+  ]
+})
+.....
+</script>
+.....
+```
+<img width="865" alt="스크린샷 2022-09-24 오전 1 41 55" src="https://user-images.githubusercontent.com/15680131/192010642-3c66e59f-d63d-4c41-84c6-a5e7c518d314.png">
+
+- 서버를 사용하는 경우 서버 쪽 라우트를 이용해서도 처리 가능
+
+# 라우트 정보를 속성으로 연결하기
+- 컴포넌트를 라우트 객체에 의존하여 사용하는 것은 재사용에 좋지 않음
+- `this.$route`에 의존적이기 때문에 라우팅을 사용하지 않는 경우 사용 불가
+- `params` 정보를 속성에 연결 가능
+  - 컴포넌트에서 속성을 정의하고 `this.$route.params` 정보를 할당
+
+## 라우트 정보를 속성으로 연결하기 예제
+- App.vue
+  - route 설정 정보에 `props:true` 추가
+    - `route.params` 정보를 동일한 `props`에 할당
+    - 이 예제에선 `:no`를 `ContactByNo.vue` 컴포넌트의 `no` 이름의 `props`dㅔ 전달
+```vue
+.....
+<script>
+.....
+const router = new VueRouter({
+  mode : 'history',
+  routes : [
+    { path:'/',  component: Home },
+    { path:'/home', name:'home', component: Home },
+    { path:'/about', name:'about',component: About },
+    { 
+      path:'/contacts', name:'contacts', component: Contacts, 
+      children : [
+        { path : ':no', name:'contactbyno', component : ContactByNo, props:true }
+      ] 
+    },
+    { path: '*', component: NotFound }
+  ]
+})
+.....
+</script>
+.....
+```
+
+- ContactByNo.vue
+  - `porps` 옵션 추가, `no` 데이터 추가
+  - `created, beforeRouteUpdate` 삭제
+  - `data` 옵션의 `no` 삭제
+```vue
+.....
+<script>
+import contactlist from '../ContactList';
+
+export default {
+    name : 'contactbyno',
+    props : ['no'],
+    data : function() {
+        return {
+            contacts : contactlist.contacts
+        }
+    },
+    // created 이벤트 훅이 더이상 필요하지 않기 때문에 삭제
+    // beforeRouteUpdate 내비게이션 보호 기능도 삭제
+    .....
+}
+</script>
+.....
+```
+<img width="875" alt="스크린샷 2022-09-24 오전 1 55 54" src="https://user-images.githubusercontent.com/15680131/192013013-3067f6bf-3189-4d18-894a-e9980dfa3884.png">
+
