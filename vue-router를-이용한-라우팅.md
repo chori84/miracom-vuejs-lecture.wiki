@@ -485,3 +485,156 @@ export default {
 ```
 
 <img width="1153" alt="스크린샷 2022-09-22 오후 10 09 04" src="https://user-images.githubusercontent.com/15680131/191755609-602952ea-1a58-4542-83c2-81186e6e36e7.png">
+
+# 명명된 라우트
+- 라우트 정보에 고유한 이름을 부여
+- 복잡한 URI를 부여된 이름으로 간단히 내비게이션 가능
+- URI가 변경 되도 이름이 변경 되지 않기 때문에 코드 수정 최소화
+
+- App.vue
+  - 라우트 정보에 `name` 속성 추가
+  - `router-link`에 `name`을 이용하여 설정
+    - `router-link`에 객체를 바인딩하고 있기 때문에 `v-bind`를 이용해 바인딩
+```vue
+<template>
+<div>
+  <div class="header">
+    <h1 class="headerText">(주) OpenSG</h1>
+    <nav>
+      <ul>
+        <li>
+          <router-link v-bind:to="{ name:'home' }">Home</router-link>
+        </li>
+        <li>
+          <router-link v-bind:to="{ name:'about' }">About</router-link>
+        </li>
+        <li>
+          <router-link v-bind:to="{ name:'contacts' }">Contacts</router-link>
+        </li>
+      </ul>
+    </nav>
+  </div>
+
+  <div class="container">
+    <router-view></router-view>
+  </div>
+</div>
+</template>
+<script>
+.....
+
+const router = new VueRouter({
+  routes : [
+    { path:'/',  component: Home },
+    { path:'/home', name:'home', component: Home },
+    { path:'/about', name:'about',component: About },
+    { path:'/contacts', name:'contacts', component: Contacts, 
+      children : [
+        { path : ':no', name:'contactbyno', component : ContactByNo },
+      ] 
+    }
+  ]
+})
+
+export default {
+  router
+}
+</script>
+<style>
+  .....
+</style>
+```
+- `name, query, params` 객체를 전달 가능
+- 간단한 사례
+
+|전체 URI 경로형태|router-link 예|
+|---|---|
+|`/contacts/:no`| `<router-link v-bind:to="{ name:'contacts', params: { no:1003 } }">` <br> `......` <br> `</router-link>` <br> `ex) /contacts/1003`|
+|`/contacts?pageno=2`|`<router-link v-bind:to="{ name:'contacts', query: { pagan:2 } }">` <br> `.....` <br> `</router-link>` <br> `ex) /contacts?pageno=2`|
+
+- Contacts.vue
+  - `params`를 이용하여 변경
+```vue
+<template>
+  <div>
+    <h1>연락처</h1>
+    <div class="wrapper">
+        <div class="box" v-for="c in contacts" :key="c.no">
+            <!--<router-link v-bind:to="'/contacts/'+c.no">{{c.name}}</router-link>-->
+            <router-link v-bind:to="{ name:'contactbyno', params:{ no:c.no }}">
+               {{c.name}}
+            </router-link>
+        </div>
+    </div>
+    <router-view></router-view>
+  </div>
+</template>
+.....
+```
+- 명명된 라우트는 다음에 다루게 될 프로그래밍 방식 라우팅에서도 사용
+
+# 프로그래밍 방식의 라우팅 제어
+## 하우터 객체의 `push` 메서드
+- 링크 클릭 시, 사용자 확인을 받고 이동하거나 이동하기 전 다른 작업을 수행하는 등 프로그래밍 방식 사용 가능
+- `router` 객체의 `push` 메서드 사용
+  - `this.$router.push()`
+  - `push(location [, completeCallback] [, abortCallback])`
+    - `location` : 이동하고자 하는 경로, 필수
+    - `completeCallback` : 내비게이션 완료 시 호출, 선택사항
+    - `abortCallback` : 내비게이션 취소 시 호출, 선택사항
+- 기본 예제
+  - 문자열 직접 전달 : `this.$router.push('/home')`
+  - 객체 정보로 전달 : `this.$router.push({ path: '/about' })`
+  - 명명된 라우트 사용 : `this.$router.push({ name: 'contacts', params: { no: 1002 }})`
+  - 쿼리 문자열 전달 : `this.$router.push({ path: '/contacts', query: { pageno: 1, pagesize: 5 }})`
+
+- Contacts.vue
+  - `<router-link></router-link>` 대신 `<span>` 작성
+  - 클릭 시 `navigate` 메서드 호출
+  - `navigate` 메서드에서 사용자 확인을 받은 후 내비게이션
+  - 내비게이션 완료 후 콘솔에 이동 완료 메세지 출력
+```vue
+<template>
+  <div>
+    <h1>연락처</h1>
+    <div class="wrapper">
+        <div class="box" v-for="c in contacts" :key="c.no">
+            <!--<router-link v-bind:to="'/contacts/'+c.no">{{c.name}}</router-link>-->
+            <!--
+            <router-link v-bind:to="{ name:'contactbyno', params:{ no:c.no }}">
+               {{c.name}}
+            </router-link>
+            -->
+            <span @click="navigate(c.no)" style='cursor:pointer'>[ {{c.name}} ]</span>
+        </div>
+    </div>
+    <router-view></router-view>
+  </div>
+</template>
+<script>
+import contactlist from '../ContactList';
+
+export default {
+  name : "contacts",
+  data : function() {
+      return {
+          contacts : contactlist.contacts
+      }
+  },
+  methods : {
+      navigate(no) {
+          if (confirm("상세 정보를 보시겠습니까?")) {
+            this.$router.push({ name: 'contactbyno', params: { no: no }}, function() {
+                console.log("/contacts/"+ no + " 로 이동 완료!")
+            })
+          }
+      }
+  }
+}
+</script>
+<style>
+.....
+</style>
+```
+<img width="1148" alt="스크린샷 2022-09-23 오후 10 54 34" src="https://user-images.githubusercontent.com/15680131/191976693-ad6a44df-ea0c-4ab5-99cb-a2d8827b633d.png">
+
