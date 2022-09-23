@@ -364,7 +364,7 @@ const router = new VueRouter({
 ```
 
 - Contact.vue
-  - `<router-view></router-view> 컴포넌트를 사용하여 `ContactByNo.vue` 컴포넌트를 렌더링할 수 있도록 함
+  - `<router-view></router-view>` 컴포넌트를 사용하여 `ContactByNo.vue` 컴포넌트를 렌더링할 수 있도록 함
 ```vue
 <template>
   <div>
