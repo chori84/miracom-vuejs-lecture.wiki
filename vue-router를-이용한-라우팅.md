@@ -803,3 +803,44 @@ export default {
 .....
 ```
 <img width="1094" alt="스크린샷 2022-09-24 오전 12 13 39" src="https://user-images.githubusercontent.com/15680131/191994422-9a9a27d0-a974-49f8-94b7-6fb64167b28a.png">
+
+### 내비게이션 제한 예제
+- `/contacts/:no`로 이동은 `/contacts/`나 `/contacts/:no` 형태의 URI로부터만 가능하도록 함.
+- `beforeEnter` 훅을 이용
+
+- App.vue
+  - `beforeEnter` 훅에서 `from`을 이용해 이동 전의 URI를 확인해 `/contacts` 시작하지 않으면 `/home`으로 이동
+```vue
+.....
+<script>
+.....
+const router = new VueRouter({
+  routes : [
+    { path:'/',  component: Home },
+    { path:'/home', name:'home', component: Home },
+    { path:'/about', name:'about',component: About },
+    { 
+      path:'/contacts', name:'contacts', component: Contacts, 
+      children : [
+        { 
+          path : ':no', name:'contactbyno', component : ContactByNo, 
+          beforeEnter : (to,from,next)=> {
+            console.log("@@ beforeEnter! : " + from.path + "-->" + to.path)
+            if (from.path.startsWith("/contacts"))
+              next();
+            else
+              next("/home");
+          }
+        },
+      ] 
+    }
+  ]
+})
+.....
+</script>
+.....
+```
+<img width="875" alt="스크린샷 2022-09-24 오전 12 38 07" src="https://user-images.githubusercontent.com/15680131/191999174-2c2dc222-994a-4915-9e6e-bde1938c06ff.png">
+
+- 내비게이션 보호 기능은 사용자 인증 처리하는데에도 사용 가능
+  - `beforeEach()`에서 사용자 인증 여부 확인 후 인증하지 않았거나 접근 권한 없으면 로그인 화면으로 이동 시키도록 `next()` 메서드 이용
