@@ -983,3 +983,20 @@ export default {
 ```
 <img width="875" alt="스크린샷 2022-09-24 오전 1 55 54" src="https://user-images.githubusercontent.com/15680131/192013013-3067f6bf-3189-4d18-894a-e9980dfa3884.png">
 
+- params 정보가 아닌 query 정보 등이 속성에 부여되어야 하는 경우
+  - ex) `/contactbyno?no=1004`
+  - `routes` 정보에 `props` 속성으로 함수를 할당
+  - 함수의 리턴값이 속성으로 부여
+```vue
+//no 속성, path 속성에 라우트 정보를 부여함.
+function connectQueryToProp(route) {
+  return { no : route.query.no, path : route.path };
+}
+
+const router = new VueRouter({
+  routes: [
+    .....
+    { path: '/contactbyno', component: ContactByNo, props: connectQueryToProp }
+  ]
+})
+```
