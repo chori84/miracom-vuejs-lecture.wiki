@@ -574,7 +574,7 @@ export default {
 - 명명된 라우트는 다음에 다루게 될 프로그래밍 방식 라우팅에서도 사용
 
 # 프로그래밍 방식의 라우팅 제어
-## 하우터 객체의 `push` 메서드
+## 라우터 객체의 `push` 메서드
 - 링크 클릭 시, 사용자 확인을 받고 이동하거나 이동하기 전 다른 작업을 수행하는 등 프로그래밍 방식 사용 가능
 - `router` 객체의 `push` 메서드 사용
   - `this.$router.push()`
@@ -638,3 +638,168 @@ export default {
 ```
 <img width="1148" alt="스크린샷 2022-09-23 오후 10 54 34" src="https://user-images.githubusercontent.com/15680131/191976693-ad6a44df-ea0c-4ab5-99cb-a2d8827b633d.png">
 
+## 내비게이션 보호
+- 다른 경로로 리다이렉션하거나 내비게이션을 취소할 때 사용
+- 전역 수준, 라우트 정보 수준, 컴포넌트 수준에서 사용 가능
+### 전역 수준
+  - 라우팅이 일어나기 전에 실행되는 `beforeEach`와 라우팅이 일어난 후에 실행되는 `afterEach` 메서드가 있다.
+  - 각 함수에 to, from, next 파라미터 사용 가능
+    - to : 이동하려는 대상 Route 객체
+    - from : 이동하기 전의 Route 객체
+    - next : 함수형
+      - `beforeEach()` 같이 라우팅이 일어나기 전에만 사용 가능
+      - next() : 다음 이벤트 훅으로 이동, 이 함수를 호출하지 않으면 다음 이벤트 훅으로 이동하지 않음
+      - next(false) : 현재 내비게이션을 중단하고, `from` 라우트 객체의 URI로 재설정
+      - next(경로) : 파라미터로 받은 경로로 리다이렉션
+      - next(error) : 내비게이션이 중단되고 `router.onError()`를 이용해 등록 된 콜백에 에러 전달
+```javascript
+const router = new VueRouter({...})
+
+router.beforeEach((to, from, next) => {
+  // ...
+})
+router.afterEach((to, from) => {
+  // ...
+})
+```
+
+### 라우트 정보 수준
+- `VueRouter` 객체 안의 라우트 정보에 `beforeEnter` 메서드 작성
+```javascript
+const router = new VueRouter({
+  routes: [
+    {
+      path: '/contacts/:no',
+      component: ContactByNo,
+      beforeEnter: (to, from, next) => {
+
+      }
+    }
+  ]
+})
+```
+- URL 경로에 따른 라우트 정보에 `beforeEnter` 메서드 작성
+- `to, from, next`는 `beforeEach`와 동일
+
+### 컴포넌트 수준
+- 라이프 사이클 훅과 동일한 방법으로 사용 가능
+```vue
+const Foo = {
+   template: '...',
+   beforeRouteEnter (to, from, next) {
+
+   },
+   beforeRouteLeave (to, from, next) {
+
+   },
+   beforeRouteUpdate(to, from, next) {
+
+   }
+}
+```
+- beforeRouteEnter
+  - 렌더링하는 라우트 이전에 호출
+  - Vue 인스턴스가 만들어지지 않았기 때문에 this를 이용할 수 없다
+- beforeRouteLeave
+  - 현재 경로에서 다른 경로로 빠져나갈 때 호출
+- beforeRouteUpdate
+  - 이미 랜더링된 컴포넌트의 경로가 변경 될 때 호출
+  - 현재 컴포넌트의 Vue 인스턴스가 만들어져 있어서 재사용될 때는 `beforeRouteEnter` 훅은 호출되지 않고, `beforeRouteUpdate` 훅이 호출
+  - `$route` 옵션에 대한 관찰 속성(watch)을 대신 사용할 수 있음 (중첩 라우트의 `ContactByNo.vue`)
+- `beforeRouteEnter`에서 Vue 인스턴스를 사용하고 싶으면 콜백 함수를 이용해 비동기 처리
+  - next 함수를 이용해 콜백 함수 전달
+```vue
+beforeRouteEnter (to, from, next) => {
+  next((vm) => {
+    // vm이 생성된 vue 인스턴스를 참조
+  })
+}
+```
+
+### 전체 내비게이션 보호 기능의 실행 흐름
+- 내비게이션 시작
+- 비활성화된 컴포넌트가 있다면 보호 기능 호출
+- 전역 수준의 `beforeEach` 훅 호출
+- 재사용되는 컴포넌트의 `beforeRouteUpdate` 훅 호출
+- 라우트 정보 수준의 `beforeEnter` 훅 호출
+- 활성화된 컴포넌트에서 `beforeRouteEnter` 훅 호출
+- 내비게이션 완료
+- 전역 `afterEach` 훅 호출
+- DOM 갱신 트리거됨
+- 인스턴스들의 `beforeRouteEnter` 훅에서 `next`에 전달된 콜백 호출(콜백 사용 시에만)
+
+### 내비게이션 보호 기능 예제
+- `/contacts`에서 `/contacts/:no`로의 이동만 허용
+- ContactByNo.vue
+  - `watch : {...}` 코드 삭제하고, `beforeRouteUpdate` 추가
+  - `next()`를 반드시 호출해야 한다. 안그러면 내비게이션이 완료되지 않는다.
+  - `beforeRouteUpdate` 훅은 라우트 정보가 변경될 때만 호출, 처음 컴포넌트가 생성될 땐 호출되지 않기 때문에 `created` 이벤트 훅도 작성
+```vue
+.....
+<script>
+    .....
+    created : function() {
+        this.no = this.$route.params.no;
+    },
+    beforeRouteUpdate(to,from,next) {
+        console.log("** beforeRouteUpdate")
+        this.no = to.params.no;
+        next()
+    },
+    .....
+}
+</script>
+.....
+```
+<img width="1095" alt="스크린샷 2022-09-24 오전 12 05 09" src="https://user-images.githubusercontent.com/15680131/191992246-1216a490-2a95-451f-a451-ee32fc408f16.png">
+
+- App.vue
+  - 전역 수준 보호 기능을 사용하기 위해서 `VueRouter` 객체에 `beforeEach`, `afterEach` 메서드 추가
+  - `beforeEach()`에서 반드시 `next()` 호출
+  - 라우트 정보 수준 보호 기능을 사용하기 위해서 라우트 정보에 `beforeEnter` 훅 추가, 반드시 `next()` 호출
+```vue
+.....
+<script>
+import Home from './components/Home.vue';
+import About from './components/About.vue';
+import Contacts from './components/Contacts.vue';
+import ContactByNo from './components/ContactByNo.vue';
+import VueRouter from 'vue-router';
+
+const router = new VueRouter({
+  routes : [
+    { path:'/',  component: Home },
+    { path:'/home', name:'home', component: Home },
+    { path:'/about', name:'about',component: About },
+    { 
+      path:'/contacts', name:'contacts', component: Contacts, 
+      children : [
+        { 
+          path : ':no', name:'contactbyno', component : ContactByNo, 
+          beforeEnter : (to,from,next)=> {
+            console.log("@@ beforeEnter! : " + from.path + "-->" + to.path)
+            next()
+          }
+        },
+      ] 
+    }
+  ]
+})
+
+router.beforeEach((to, from, next) => {
+  console.log("** beforeEach!!")
+  next();
+})
+router.afterEach((to, from) => {
+   console.log("** afterEach!!")
+})
+
+
+export default {
+  name : 'app',
+  router
+}
+</script>
+.....
+```
+<img width="1094" alt="스크린샷 2022-09-24 오전 12 13 39" src="https://user-images.githubusercontent.com/15680131/191994422-9a9a27d0-a974-49f8-94b7-6fb64167b28a.png">
