@@ -1,1 +1,1 @@
-Welcome to the miracom-vuejs-lecture wiki!
+Vue.js 기초 II
